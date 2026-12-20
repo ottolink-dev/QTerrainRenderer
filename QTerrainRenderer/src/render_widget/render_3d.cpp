@@ -643,8 +643,31 @@ void RenderWidget::render_ui_render_3d()
 
       if (io.MouseWheel != 0.0f)
       {
-        this->distance *= (1.0f - io.MouseWheel * 0.1f);
-        this->distance = glm::clamp(this->distance, 0.f, 50.0f);
+        const float new_distance = glm::clamp(this->distance *
+                                                  (1.0f - io.MouseWheel * 0.1f),
+                                              0.f,
+                                              50.0f);
+
+        // zoom towards the pointer: the point under it, on the plane through
+        // the target facing the camera, stays under it
+        const float w = static_cast<float>(this->width());
+        const float h = static_cast<float>(this->height());
+        if (this->distance > 0.f && w > 0.f && h > 0.f)
+        {
+          const glm::mat4 inv = glm::inverse(
+              this->camera.get_projection_matrix_perspective(w / h) *
+              this->camera.get_view_matrix());
+          const glm::vec4 end = inv * glm::vec4(2.f * io.MousePos.x / w - 1.f,
+                                                1.f - 2.f * io.MousePos.y / h,
+                                                1.f,
+                                                1.f);
+          const glm::vec3 ray = glm::vec3(end) / end.w - this->camera.position;
+          const glm::vec3 forward = this->camera.target - this->camera.position;
+          const float     t = glm::dot(forward, forward) / glm::dot(ray, forward);
+          const glm::vec3 p = this->camera.position + t * ray;
+          this->target = p + (this->target - p) * (new_distance / this->distance);
+        }
+        this->distance = new_distance;
       }
     }
   }
