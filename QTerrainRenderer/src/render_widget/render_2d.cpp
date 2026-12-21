@@ -167,8 +167,20 @@ void RenderWidget::render_ui_render_2d()
 
     if (io.MouseWheel != 0.0f)
     {
-      this->viewer2d_settings.zoom *= (1.0f + io.MouseWheel * 0.1f);
-      this->viewer2d_settings.zoom = std::max(this->viewer2d_settings.zoom, 0.f);
+      const float zoom = this->viewer2d_settings.zoom;
+      const float new_zoom = std::max(zoom * (1.0f + io.MouseWheel * 0.1f), 0.f);
+
+      // zoom towards the pointer: the point under it stays under it
+      const float w = static_cast<float>(this->width());
+      const float h = static_cast<float>(this->height());
+      if (zoom > 0.f && new_zoom > 0.f && w > 0.f && h > 0.f)
+      {
+        const float shift = 1.f / new_zoom - 1.f / zoom;
+        this->viewer2d_settings.offset.x += (2.f * io.MousePos.x / w - 1.f) * w / h *
+                                            shift;
+        this->viewer2d_settings.offset.y += (1.f - 2.f * io.MousePos.y / h) * shift;
+      }
+      this->viewer2d_settings.zoom = new_zoom;
     }
   }
   else
